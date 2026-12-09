@@ -42,12 +42,16 @@ import androidx.fragment.app.FragmentPagerAdapter
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.distinctUntilChanged
+import androidx.lifecycle.lifecycleScope
 import com.automattic.android.tracks.crashlogging.CrashLogging
 import com.automattic.android.tracks.crashlogging.JsException
 import com.automattic.android.tracks.crashlogging.JsExceptionCallback
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.parcelize.parcelableCreator
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
@@ -328,6 +332,11 @@ class EditPostActivity : BaseAppCompatActivity(), EditorFragmentActivity, Editor
 
     @Inject lateinit var siteStore: SiteStore
 
+    @Inject lateinit var editorLauncher: EditorLauncher
+
+    // Set when this screen hands a QuickPress launch to the other editor, which then owns the open-post marker.
+    private var hasHandedOffQuickPressLaunch = false
+
     @Inject lateinit var postStore: PostStore
 
     @Inject lateinit var mediaStore: MediaStore
@@ -503,7 +512,7 @@ class EditPostActivity : BaseAppCompatActivity(), EditorFragmentActivity, Editor
         }
     }
 
-    @Suppress("LongMethod", "ComplexMethod")
+    @Suppress("LongMethod", "ComplexMethod", "ReturnCount")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         (application as WordPress).component().inject(this)
@@ -526,6 +535,10 @@ class EditPostActivity : BaseAppCompatActivity(), EditorFragmentActivity, Editor
         if (!initializeSiteModel(savedInstanceState)) {
             ToastUtils.showToast(this, R.string.blog_not_found, ToastUtils.Duration.SHORT)
             finish()
+            return
+        }
+
+        if (savedInstanceState == null && redirectQuickPressLaunchIfNeeded()) {
             return
         }
 
@@ -659,6 +672,17 @@ class EditPostActivity : BaseAppCompatActivity(), EditorFragmentActivity, Editor
         }
         tempSiteModel?.let { siteModel = it }?: return false
 
+        return true
+    }
+
+    /** Hands a QuickPress shortcut launch to the editor the current routing picks, when that isn't this one. */
+    private fun redirectQuickPressLaunchIfNeeded(): Boolean {
+        val redirectIntent = editorLauncher.createQuickPressRedirectIntent(
+            this, intent, siteModel, EditPostActivity::class.java
+        ) ?: return false
+        hasHandedOffQuickPressLaunch = true
+        startActivity(redirectIntent)
+        finish()
         return true
     }
 
@@ -1339,7 +1363,10 @@ class EditPostActivity : BaseAppCompatActivity(), EditorFragmentActivity, Editor
         }
         dispatcher.unregister(this)
         editorMedia.cancelAddMediaToEditorActions()
-        removePostOpenInEditorStickyEvent()
+        // The editor that took over is usually created before this runs, so clearing would remove its marker.
+        if (!hasHandedOffQuickPressLaunch) {
+            removePostOpenInEditorStickyEvent()
+        }
         if (editorFragment is AztecEditorFragment) {
             (editorFragment as AztecEditorFragment).disableContentLogOnCrashes()
         }
@@ -3006,26 +3033,36 @@ class EditPostActivity : BaseAppCompatActivity(), EditorFragmentActivity, Editor
                 FeaturedImageHelper.TrackableEvent.IMAGE_PICKED_POST_SETTINGS,
                 postId
             )
-            for (mediaUri: Uri in uris) {
-                val mimeType: String? = contentResolver.getType(mediaUri)
-                val queueImageResult: EnqueueFeaturedImageResult = featuredImageHelper
-                    .queueFeaturedImageForUpload(
-                        postId, site, mediaUri,
-                        mimeType
-                    )
-                if (queueImageResult === EnqueueFeaturedImageResult.FILE_NOT_FOUND) {
-                    Toast.makeText(
-                        this,
-                        R.string.file_not_found, Toast.LENGTH_SHORT
-                    ).show()
-                } else if (queueImageResult === EnqueueFeaturedImageResult.INVALID_POST_ID) {
-                    Toast.makeText(
-                        this,
-                        R.string.error_generic, Toast.LENGTH_SHORT
-                    ).show()
+            lifecycleScope.launch {
+                for (mediaUri: Uri in uris) {
+                    val mimeType: String? = contentResolver.getType(mediaUri)
+                    // Copies the image and rewrites its EXIF to remove the location, so it stays off the
+                    // main thread. See CMM-2985.
+                    val queueImageResult: EnqueueFeaturedImageResult = withContext(Dispatchers.IO) {
+                        featuredImageHelper.queueFeaturedImageForUpload(
+                            postId, site, mediaUri,
+                            mimeType
+                        )
+                    }
+                    if (queueImageResult === EnqueueFeaturedImageResult.FILE_NOT_FOUND) {
+                        Toast.makeText(
+                            this@EditPostActivity,
+                            R.string.file_not_found, Toast.LENGTH_SHORT
+                        ).show()
+                    } else if (queueImageResult === EnqueueFeaturedImageResult.INVALID_POST_ID) {
+                        Toast.makeText(
+                            this@EditPostActivity,
+                            R.string.error_generic, Toast.LENGTH_SHORT
+                        ).show()
+                    } else if (queueImageResult === EnqueueFeaturedImageResult.LOCATION_STRIP_FAILED) {
+                        Toast.makeText(
+                            this@EditPostActivity,
+                            R.string.error_media_location_not_removed, Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
+                editPostSettingsFragment?.refreshViews()
             }
-            editPostSettingsFragment?.refreshViews()
         } else if (data?.hasExtra(MediaPickerConstants.EXTRA_MEDIA_URIS) == true) {
             val uris: List<Uri> = EditorUnitFunctions.convertStringArrayIntoUrisList(
                 data.getStringArrayExtra(MediaPickerConstants.EXTRA_MEDIA_URIS)
