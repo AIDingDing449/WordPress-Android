@@ -8,6 +8,30 @@ What belongs here and how to write an entry: [`USER-FACING-CHANGES-DOCUMENTATION
 
 <!-- Add new entries directly below this line. -->
 
+- **The app says when it creates an application password for a site**
+  When the app connects to a site by creating an application password for it on its own, My Site now shows a message saying so: "Application password created. Jetpack uses it to connect to <site address>." (or "WordPress" in the WordPress app), with a View button that opens the site's Application Passwords list. From WordPress 7.2 the site emails the user whenever a password is added to their account, and until now nothing in the app explained where that email came from.
+  - **Apps:** Both
+  - **Type:** New
+  - **Availability:** Everyone
+  - **Where:** My Site, after opening a site the app had to authenticate
+  - **Notes:** Only for passwords the app creates by itself. Signing in through the browser, or confirming the "Create" dialog, already tells the user what is happening and shows nothing extra. A password the app creates and immediately revokes, because the site's server strips the Authorization header, shows nothing either — the app never gets to use it. The message waits until My Site is on screen, so it can appear a moment after the site opens, and then stays there until it's swiped away or View is tapped rather than disappearing on its own.
+
+- **Editor settings reordered and follow "Use the new editor"**
+  "Use the new editor" now sits right after "Use block editor", above the two settings it controls. When it's off, "Use theme styles" and "Use third-party blocks (beta)" stay visible but greyed out, with a note to turn on the new editor, instead of disappearing. Turning it on or off updates them straight away, where before they only changed after leaving and reopening Site Settings. "Use the new editor" also stays available when "Use block editor" is off, with a note that it then only applies to posts and pages that already contain blocks; before, it was greyed out even though those posts still opened in it. The four settings are now in sentence case.
+  - **Apps:** Both
+  - **Type:** Changed
+  - **Availability:** Flag: gutenberg_kit
+  - **Where:** My Site → More → Site Settings → Editor
+  - **Notes:** The sentence-case "Use block editor" is the only part everyone sees. "Use the new editor" and the greyed-out state need the `gutenberg_kit` remote flag, and "Use third-party blocks (beta)" also needs `gutenberg_kit_plugins`. Simple WordPress.com sites don't show "Use block editor".
+
+- **Reader no longer shows "Load more posts"**
+  When a Reader feed refreshes with more new posts than it fetches at once, it no longer shows a "Load more posts" divider between the new posts and the ones seen before. The feed shows the newest posts from the top, and scrolling down loads older posts without a break. While the feed is scrolled down or one of its posts is open, those new posts wait until it's back at the top, so it never jumps away from where the user was. A refresh now fetches 20 posts instead of 7 (Discover's Recommended feed, whose server sets the size, still gets 7), so this happens less often.
+  - **Apps:** Both
+  - **Type:** Changed
+  - **Availability:** Everyone
+  - **Where:** Reader → Subscriptions, Discover and tag feeds
+  - **Notes:** When this happens, the older posts the feed had already loaded are dropped and fetched again on scrolling, so they're no longer readable offline until then. Discover's Recommended feed gets a different set of posts on almost every refresh, so it usually starts over from the top when it refreshes. Saved posts (Reader → Saved) are not affected.
+
 - **Reader's Saved list gets the same post actions as the other feeds**
   Posts in the Reader's Saved list can now be liked, and they have the same ⋯ menu as the other feeds (Visit site, Share, Follow, Block or report). In the gallery layout, a saved post's menu shows Saved, Like with its count, and Share, as in the other feeds, instead of only Saved.
   - **Apps:** Both
