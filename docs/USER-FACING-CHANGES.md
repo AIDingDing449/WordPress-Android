@@ -8,6 +8,29 @@ What belongs here and how to write an entry: [`USER-FACING-CHANGES-DOCUMENTATION
 
 <!-- Add new entries directly below this line. -->
 
+- **New block editor opens when one of its scripts fails to download**
+  The new block editor no longer shows "Failed to load editor" when a single plugin or theme script fails to download, such as `stats.wp.com` being blocked by a Private DNS or ad-blocking setting. It opens without that script, and the next time the editor opens it tries to download the script again.
+  - **Apps:** Both
+  - **Type:** Fixed
+  - **Availability:** Flag: gutenberg_kit (or experimental_block_editor while gutenberg_kit is off)
+  - **Where:** Opening any post or page in the new block editor
+  - **Notes:** A block that relies on the missing script may not work until it downloads.
+
+- **No crash when no app can choose files in the new block editor**
+  Choosing a file in the new block editor, such as from an Image or File block's Upload button, no longer crashes the app when no app on the device can pick files, for example when the system Files app is disabled. The editor shows "No app is available to choose files." instead.
+  - **Apps:** Both
+  - **Type:** Fixed
+  - **Availability:** Flag: gutenberg_kit (or experimental_block_editor while gutenberg_kit is off)
+  - **Where:** New block editor → Image, Gallery or File block → Upload
+
+- **Reblog is back in Reader Gallery mode, the native post view and Saved**
+  Gallery mode, the native post view and the Saved list had no way to reblog a post, so it took switching to List view or "Show with the web view" to reblog. A gallery tile's menu now offers Reblog alongside Save and Like, the floating action bar on a post opened natively has a Reblog button in place of Share (now in the post's ⋮ menu), and saved posts have Reblog again.
+  - **Apps:** Both
+  - **Type:** Fixed
+  - **Availability:** Everyone
+  - **Where:** Reader → Gallery mode → a tile's ⋯ button or long press; Reader → open a post → floating action bar; Reader → Saved
+  - **Notes:** As in List view, Reblog doesn't show for private posts or when signed out, nor for a page saved by its address. Saved can't tell a post is private until Reblog is tapped, so there it shows "Posts from private sites can't be reblogged" instead.
+
 - **Feedback form's support link opens the new support screen**
   The support link in the app's feedback form sent you to the old Help & Support screen even when
   the new support experience was enabled everywhere else in the app, so the same session could show
